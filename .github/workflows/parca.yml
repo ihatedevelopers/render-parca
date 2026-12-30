@@ -1,0 +1,31 @@
+name: parca
+on:
+  workflow_dispatch:
+    inputs:
+      # [{"f":"2","a":0,"e":89}, ...]
+      isler: { type: string, required: true }
+permissions: { contents: read }
+jobs:
+  ciz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: { is: "${{ fromJSON(inputs.isler) }}" }
+    name: ${{ matrix.is.f }}-${{ matrix.is.a }}
+    env: { F: "${{ matrix.is.f }}", A: "${{ matrix.is.a }}", E: "${{ matrix.is.e }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          nproc; free -g | sed -n 2p; mkdir -p bos out; npx remotion browser ensure
+          npx remotion bundle "f/$F.js" --out-dir=demet --public-dir=bos --log=error
+      - name: ciz
+        run: |
+          o="out/$F-$(printf %05d "$A").mp4"; t=$(date +%s)
+          npx remotion render demet Film "$o" --frames="$A-$E" --muted --codec=h264 --crf=16 --concurrency=$(nproc) --timeout=120000 --log=error
+          echo "SURE kare=$((E-A+1)) sn=$(( $(date +%s) - t ))" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.is.f }}-${{ matrix.is.a }}", path: out/, retention-days: 1, compression-level: 0 }
