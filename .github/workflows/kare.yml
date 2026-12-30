@@ -1,0 +1,24 @@
+name: kare
+run-name: ${{ inputs.is }}
+on:
+  workflow_dispatch:
+    inputs:
+      is: { type: string, required: true }
+      kareler: { type: string, required: true }
+      olcek: { type: string, default: "0.36" }
+      tur: { type: string, default: jpeg }
+permissions: { contents: read }
+jobs:
+  kare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env: { K: "${{ inputs.kareler }}", O: "${{ inputs.olcek }}", T: "${{ inputs.tur }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npx remotion browser ensure
+      - run: node kare.mjs f/k.js "$O" "$K" "$T"
+      - uses: actions/upload-artifact@v4
+        with: { name: kare, path: out/, retention-days: 1, compression-level: 0 }
